@@ -281,7 +281,7 @@ let aiChain=Promise.resolve();const pend=new Map();const failed=new WeakSet();le
 let AIS={st:'wait',code:''};let aiPause=0;
 const AI_ERR={not_granted:'доступ к Claude не разрешён на этой странице',sampling_disabled:'Claude недоступен для этого аккаунта',not_declared:'страница не объявила доступ к Claude',capability_disabled:'в этом окне Claude недоступен',capability_removed:'приложение Claude устарело — обновите его',rate_limited:'слишком много запросов или исчерпан лимит — пауза',session_expired:'нужно заново войти в Claude',invalid_json:'Claude ответил не в том формате',refused:'Claude отказался отвечать на этот запрос',empty_completion:'Claude вернул пустой ответ',upstream_error:'временный сбой связи с Claude',prompt_too_large:'слишком длинный запрос',invalid_request:'ошибка в запросе страницы'};
 const aiErrText=c=>AI_ERR[c]||('ошибка '+(c||'неизвестная'));
-function prompt(b){return `You are preparing vocabulary flashcards for a Russian-speaking adult learning English.
+function aiPrompt(b){return `You are preparing vocabulary flashcards for a Russian-speaking adult learning English.
 For EACH English headword below return one JSON object with these keys:
 "w": the headword exactly as given;
 "base": the dictionary form if the headword is an inflected form (e.g. "decisions" → "decision", "went" → "go", "better" stays "better"), otherwise exactly the headword;
@@ -311,7 +311,7 @@ function applyAI(w,o){
 async function enrich(b){
   if(!AI)return;
   if(Date.now()<aiPause)await sleep(aiPause-Date.now());
-  try{const r=await AI.json(prompt(b),{modelTier:'quick'});
+  try{const r=await AI.json(aiPrompt(b),{modelTier:'quick'});
     const arr=Array.isArray(r)?r:(r&&Array.isArray(r.words)?r.words:(r&&typeof r==='object'?Object.values(r).filter(x=>x&&typeof x==='object'):[]));
     b.forEach((w,i)=>applyAI(w,arr.find(x=>x&&typeof x.w==='string'&&key(x.w)===key(w.w))||arr[i]));
     AIS={st:'ok',code:''};aiNote='';
@@ -557,7 +557,7 @@ function listsHTML(){
   </div>
   <h2>Перенос прогресса</h2>
   <div class="box"><p class="small mute">${DB?'Прогресс хранится в вашем аккаунте Claude и одинаков на всех устройствах.':STANDALONE?'Прогресс хранится на этом устройстве.':'⚠ Прогресс сохраняется только в этом браузере.'} Чтобы перенести его на другое устройство или аккаунт, скачайте файл и загрузите его там.</p>
-   <div class="row">${DL||STANDALONE?'<button class="btn ghost" id="xdl">Скачать прогресс (.json)</button>':''}<button class="btn ghost" id="xcp">Скопировать прогресс</button>
+   <div class="row">${DL||STANDALONE?'<button class="btn ghost" id="xdl">Скачать прогресс (.json)</button>':''}<button class="btn ghost" id="xcp">Скопировать прогресс</button><button class="btn ghost" id="xps">Вставить прогресс</button>
     <label class="btn ghost" style="display:inline-flex;align-items:center">Загрузить прогресс<input type="file" id="ximp" accept=".json,application/json,text/plain" hidden></label></div>
    <div id="xmsg" class="sub"></div></div>`;
 }
@@ -615,6 +615,10 @@ $('#main').addEventListener('click',async e=>{
   if(t.closest('#xdl')){const fn='lexicon-progress-'+new Date().toLocaleDateString('ru-RU').replace(/\./g,'-')+'.json';
     if(!DL){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exportData()],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();a.remove();$('#xmsg').textContent='Файл сохранён в «Загрузки».';return}
     try{await DL.save({filename:fn,data:exportData()});$('#xmsg').textContent='Файл сохранён.'}catch(err){$('#xmsg').textContent='Скачивание отменено или недоступно — используйте «Скопировать прогресс».'}return}
+  if(t.closest('#xps')){let txt=window.prompt('Вставьте сюда скопированный прогресс (долгое нажатие → Вставить):')||'';
+    if(!txt.trim())return;
+    if(!await ask('<h2 style="margin-top:0">Заменить прогресс?</h2><p>Все текущие слова и стопки будут заменены вставленными данными.</p>','Заменить'))return;
+    try{const n=await importData(txt.trim());render();$('#xmsg').textContent='Загружено слов: '+n}catch(err){$('#xmsg').textContent='Ошибка: '+(err.message||'текст не подходит')}return}
   if(t.closest('#xcp')){try{await navigator.clipboard.writeText(exportData());$('#xmsg').textContent='Скопировано. Вставьте в текстовый файл и сохраните как .json.'}catch(err){$('#xmsg').textContent='Не удалось скопировать.'}return}
 });
 $('#main').addEventListener('input',e=>{const t=e.target;
