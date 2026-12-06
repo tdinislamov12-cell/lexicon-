@@ -324,9 +324,10 @@ async function enrich(b){
 }
 /* ---------- built-in dictionary ---------- */
 async function loadDict(){try{const r=await fetch('dict.json');if(r.ok){const j=await r.json();if(j&&j.words&&typeof j.words==='object')DICT=j.words}}catch(e){}}
+const IRR=Object.fromEntries("arose arise,arisen arise,ate eat,eaten eat,awoke wake,was be,were be,been be,is be,are be,am be,bore bear,born bear,beat beat,became become,began begin,begun begin,bent bend,bet bet,bit bite,bitten bite,bled bleed,blew blow,blown blow,broke break,broken break,brought bring,built build,burnt burn,burst burst,bought buy,caught catch,chose choose,chosen choose,came come,cost cost,crept creep,cut cut,dealt deal,dug dig,did do,does do,done do,drew draw,drawn draw,dreamt dream,drank drink,drunk drink,drove drive,driven drive,fed feed,felt feel,fought fight,found find,fled flee,flew fly,flown fly,forbade forbid,forgot forget,forgotten forget,forgave forgive,forgiven forgive,froze freeze,frozen freeze,got get,gotten get,gave give,given give,went go,gone go,goes go,grew grow,grown grow,hung hang,had have,has have,heard hear,hid hide,hidden hide,hit hit,held hold,hurt hurt,kept keep,knelt kneel,knew know,known know,laid lay,led lead,leant lean,learnt learn,left leave,lent lend,let let,lay lie,lain lie,lit light,lost lose,made make,meant mean,met meet,paid pay,put put,quit quit,read read,rode ride,ridden ride,rang ring,rung ring,rose rise,risen rise,ran run,said say,saw see,seen see,sought seek,sold sell,sent send,set set,shook shake,shaken shake,shone shine,shot shoot,showed show,shown show,shrank shrink,shut shut,sang sing,sung sing,sank sink,sunk sink,sat sit,slept sleep,slid slide,spoke speak,spoken speak,sped speed,spelt spell,spent spend,spilt spill,spun spin,split split,spread spread,sprang spring,stood stand,stole steal,stolen steal,stuck stick,stung sting,struck strike,swore swear,sworn swear,swept sweep,swam swim,swum swim,swung swing,took take,taken take,taught teach,tore tear,torn tear,told tell,thought think,threw throw,thrown throw,understood understand,woke wake,woken wake,wore wear,worn wear,wept weep,won win,wound wind,wrote write,written write,children child,men man,women woman,people person,feet foot,teeth tooth,mice mouse,geese goose,lives life,wives wife,knives knife,leaves leaf,halves half,shelves shelf,thieves thief,wolves wolf,better good,best good,worse bad,worst bad,further far,farther far,these this,those that,them they,him he,her she,us we,me i,my i,his he,its it,our we,their they,your you,mine i,yours you,hers she,ours we,theirs they,whom who,whose who".split(',').map(p=>p.split(' ')));
 function dictGet(word,exact){
   if(!DICT)return null;const k=key(word);if(DICT[k])return {k,d:DICT[k]};if(exact)return null;
-  const v=[];const E=(a)=>k.endsWith(a),C=(n)=>k.slice(0,-n);
+  const v=[];if(IRR[k])v.push(IRR[k]);{const u=k.replace(/our(?=ite|able|ful|s|ed|ing|$)/,'or').replace(/tre(s)?$/,'ter$1').replace(/is(e|es|ed|ing|ation)$/,'iz$1').replace(/ogue$/,'og').replace(/lled$/,'led').replace(/lling$/,'ling');if(u!==k){const r=dictGet(u);if(r)return r}}const E=(a)=>k.endsWith(a),C=(n)=>k.slice(0,-n);
   if(E("'s"))v.push(C(2));if(E('ies'))v.push(C(3)+'y');if(E('es'))v.push(C(2));if(E('s'))v.push(C(1));
   if(E('ied'))v.push(C(3)+'y');if(E('ed')){v.push(C(2),C(1));if(/(.)\1ed$/.test(k))v.push(C(3))}
   if(E('ing')){v.push(C(3),C(3)+'e');if(/(.)\1ing$/.test(k))v.push(C(4))}
@@ -375,12 +376,12 @@ function parse(text){
     let lv='';{const m=tr.match(/(?:^|[\s,(])(A1|A2|B1|B2|C1|C2)\)?\s*$/i);if(m){lv=m[1].toUpperCase();tr=tr.slice(0,m.index).replace(/[\s,;(]+$/,'')}}
     if(!/[а-яё]/i.test(tr))tr='';const keep=[];let stop=false;
     w=w.replace(/\([^)]*\)?/g,' ');const isPos=t=>t.split('/').every(x=>!x||POS.test(x.replace(/,$/,'')));
-    for(const t of w.trim().split(/\s+/)){const m=t.match(LV);if(m){if(!lv)lv=m[1].toUpperCase();stop=true;continue}if(isPos(t)){stop=true;continue}if(!stop)keep.push(t)}
+    {const ts=w.trim().split(/\s+/);for(let i=0;i<ts.length;i++){const t=ts[i];const m=t.match(LV);if(m){if(!lv)lv=m[1].toUpperCase();stop=true;continue}if(isPos(t)&&!(i===0&&ts.length>1&&/^[a-z]+$/i.test(t)&&t.replace(/[.,]/g,'')===t)){stop=true;continue}if(!stop)keep.push(t)}}
     if(!lv){const m=line.match(/\b(A1|A2|B1|B2|C1|C2)\b/);if(m)lv=m[1]}
     w=keep.join(' ').replace(/[,.:;]+$/,'').replace(/([a-z])\d+\b/gi,'$1').trim();
     if(!w){if(lv&&last&&!last.lv)last.lv=lv;continue}
     if(!w||!/[a-z]/i.test(w)||/[а-яё]/i.test(w)||w.length>40||w.split(' ').length>5)continue;
-    if(['word','english','headword','слово'].includes(w.toLowerCase())||/[©™®@]|https?:|www\./i.test(line)||/^(page|the oxford)\b/i.test(w))continue;
+    if((!lv&&(['word','english','headword','слово'].includes(w.toLowerCase())||/^page\b/i.test(w)))||/[©™®@]|https?:|www\./i.test(line)||/^the oxford\b/i.test(w))continue;
     const k=key(w);if(seen.has(k)){last=null;continue}seen.add(k);last={w,tr,lv};out.push(last);
   }
   return out;
